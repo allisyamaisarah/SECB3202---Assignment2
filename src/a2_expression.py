@@ -112,7 +112,15 @@ class ExpressionDataset:
 
     def log2(self, pseudocount: float = 1.0) -> "ExpressionDataset": #humayraa
         """log2(value + pseudocount). Needs scale 'raw' or 'cpm'; pseudocount must be > 0."""
-        raise NotImplementedError("TODO: implement log2")
+        x = self.matrix()
+        if self.scale not in ("raw", "cpm"):
+            raise ValueError("log2 conversion needs scale 'raw' or 'cpm'")
+
+        if pseudocount <= 0:
+            raise ValueError("pseudocount must be positive")
+
+        log2_values = np.log2(x + pseudocount)
+        return self._rebuild(log2_values, "log2")
 
     def zscore(self) -> "ExpressionDataset": #humayraa
         """Standardise each gene across samples (population std, ddof=0).
