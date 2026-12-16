@@ -97,23 +97,33 @@ class ExpressionDataset:
         table[self.genes] = values.T
         return ExpressionDataset(table, scale=scale, cleaning_log=self._log)
 
-    def cpm(self) -> "ExpressionDataset":
+    def cpm(self) -> "ExpressionDataset": #humayraa
         """Counts per million, per sample. Needs scale 'raw'; ValueError if a sample total is 0."""
-        raise NotImplementedError("TODO: implement cpm")
+        if self.scale != "raw":
+            raise ValueError("CPM conversion needs scale 'raw'")
 
-    def log2(self, pseudocount: float = 1.0) -> "ExpressionDataset":
+        counts = self.matrix()
+        totals = counts.sum(axis=0)
+        if np.any(totals == 0):
+            raise ValueError("a sample total is 0")
+
+        cpm_values = counts / totals[np.newaxis, :] * CPM_FACTOR
+        return self._rebuild(cpm_values, "cpm")
+
+    def log2(self, pseudocount: float = 1.0) -> "ExpressionDataset": #humayraa
         """log2(value + pseudocount). Needs scale 'raw' or 'cpm'; pseudocount must be > 0."""
         raise NotImplementedError("TODO: implement log2")
 
-    def zscore(self) -> "ExpressionDataset":
+    def zscore(self) -> "ExpressionDataset": #humayraa
         """Standardise each gene across samples (population std, ddof=0).
 
         A gene with zero variance becomes all 0.0. ValueError if already scale 'zscore'.
         """
         raise NotImplementedError("TODO: implement zscore")
 
-    def filter_genes(self, min_cpm: float, min_samples: int) -> "ExpressionDataset":
-        """Keep genes with CPM >= min_cpm in at least min_samples samples (raw counts needed).
+    def filter_genes(self, min_cpm: float, min_samples: int) -> "ExpressionDataset": #humayraa
+        """
+        Keep genes with CPM >= min_cpm in at least min_samples samples (raw counts needed).
 
         The kept genes keep their original column order and their original (raw) values.
 
