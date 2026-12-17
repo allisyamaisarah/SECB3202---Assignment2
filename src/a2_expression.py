@@ -21,12 +21,11 @@ CLI_ARGUMENTS = 2
 
 def gene_columns(df: pd.DataFrame) -> list[str]:
     """Names of the gene columns (they start with GENE_PREFIX), in table order."""
-    raise NotImplementedError("TODO: implement gene_columns")
+    return[col for col in df.columns if str(col).startswith("GENE_PREFIX")]
 
 
 def clean_expression(raw: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
     """Return (cleaned copy, log). The input is never modified.
-
     Rules, in this order:
       1. sample ids: strip and upper-case; condition labels: strip and lower-case.
       2. gene columns are converted to numbers (text such as 'NA' becomes missing).
@@ -37,7 +36,17 @@ def clean_expression(raw: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
     Rows stay in file order. The log has the keys rows_in, rows_out, duplicates_removed,
     invalid_removed and missing_filled (all ints).
     """
-    raise NotImplementedError("TODO: implement clean_expression")
+    
+    df = raw.copy()
+    genes = 
+    "Rule 1"
+    df["sample"] = df["sample"].fillna("").astype(str).str.strip().str.upper()
+    df["condition"]=(
+        df["condition"].fillna("").astype(str).str.strip().str.lower()
+    )
+    "rule 2"
+    for g in genes:
+        df[g]=pd.to_numeric(df[g],errors="coerce")
 
 
 class ExpressionDataset:
