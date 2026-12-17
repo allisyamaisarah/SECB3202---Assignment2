@@ -176,7 +176,26 @@ class ExpressionDataset:
         Raises:
             ValueError: if `by` cannot be found.
         """
-        raise NotImplementedError("TODO: implement group_summary")
+        table = self.table
+
+        if by not in table.columns:
+            if metadata is None:
+                raise ValueError(f"Grouping column '{by}' not found")
+
+            table = self.with_metadata(metadata)
+
+        if by not in table.columns:
+            raise ValueError(f"Grouping column '{by}' not found")
+
+        summary = table.groupby(by, sort=True)[self.genes].agg(
+            ["mean", "std", "count"]
+        )
+
+        summary.columns = [
+            f"{gene}_{stat}" for gene, stat in summary.columns
+        ]
+
+        return summary.reset_index()
 
     def rank_genes(self, top_n: int | None = None) -> pd.DataFrame:
         """Rank genes by |Welch t| (treated versus control), largest first, ties by gene name.
