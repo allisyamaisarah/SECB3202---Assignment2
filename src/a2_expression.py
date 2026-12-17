@@ -21,7 +21,7 @@ CLI_ARGUMENTS = 2
 
 def gene_columns(df: pd.DataFrame) -> list[str]:
     """Names of the gene columns (they start with GENE_PREFIX), in table order."""
-    return[col for col in df.columns if str(col).startswith("GENE_PREFIX")]
+    return[str(col) for col in df.columns if str(col).startswith("GENE_PREFIX")]
 
 
 def clean_expression(raw: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
@@ -38,7 +38,8 @@ def clean_expression(raw: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
     """
     
     df = raw.copy()
-    genes = 
+    rows_in = len(df)
+    genes = gene_columns(df) 
     "Rule 1"
     df["sample"] = df["sample"].fillna("").astype(str).str.strip().str.upper()
     df["condition"]=(
@@ -47,8 +48,40 @@ def clean_expression(raw: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
     "rule 2"
     for g in genes:
         df[g]=pd.to_numeric(df[g],errors="coerce")
+    "rule 3"
+    before_dedup = len(df)
+    nan_counts = df[genes].isna().sum(axis=1)
+    df = (
+        df.loc[nan_counts.sort_values(kind="stable").index]
+        .drop_duplicates(subset=["sample"], keep="first")
+        .sort_index()
+    )
+    duplicates_removed = before_dedup - len(df)
+    "Rule 4 "
+    CONDITIONS = ["control","treated"]
 
+    cond_empty_id = df["sample_id"].fillna("").astype(str).str.strip()==""
+    cond_invalid_condition = ~df["condition"].isin(CONDITIONS)
+    cond_negative_gene = (df[genes]< 0).any(axis=1)
 
+    invalid_mask = cond_empty_id | cond_invalid_condition | cond_negative_gene
+    invalid_removed = int(invalid_mask.sum())
+
+    df = df[~invalid_mask].copy()
+    
+    "Rule 5"
+    missing_filled = int(df[genes].isna().sum().sum())
+    df[genes] = df[genes].fillna(df[genes].median())
+    df = df.reset_index(drop=True)
+
+    log = {
+        "rows_in": int(rows_in),
+        "rows_out": int(len(df)),
+        "duplicates_removed": int(duplicates_removed),
+        "invalid_removed": int(invalid_removed),
+        "missing_filled": int(missing_filled),
+    }
+    return df, log
 class ExpressionDataset:
     """A validated samples x genes expression table. Instances are never changed after creation.
 
@@ -61,45 +94,83 @@ class ExpressionDataset:
     """
 
     def __init__(
-        self, table: pd.DataFrame, *, scale: str = "raw", cleaning_log: dict | None = None
-    ):
-        raise NotImplementedError("TODO: implement __init__")
+        self, table: pd.DataFrame, *, scale: str = "raw", cleaning_log: dict| None = None):
+        if not isinstance(table, pd.DataFrame):
+            raise TypeError("parameter must be a pd.DataFrame object. ")
+        
+        required_cols ={"sample","codition"}
+        if not required_cols.issubset(table.columns):
+            missing =required_cols - set(table.columns)
+            raise ValueError(f"Missing required columns: 'sample' or 'condition")
+        gene_cols = [col for col in table.columns if col not in required_cols]
+        if len(table) < 1 or len(gene_cols) < 1:
+            raise ValueError("Table must have at least 1 sample and 1 gene column.")
+
+        if table["sample"].isna().any() or not table["sample"].is_unique:
+            raise ValueError("Column 'sample' must have no NaN values and be unique.")
+
+        if table["condition"].isna().any() or not set(table["condition"]).issubset(CONDITIONS):
+            raise ValueError("Invalid values in 'condition' column.")
+
+        if scale not in SCALES:
+            raise ValueError(f"Invalid scale: '{scale}'.")
+
+        gene_data = table[gene_cols]
+        for col in gene_cols:
+            if not pd.api.types.is_numeric_dtype(gene_data[col]):
+                raise ValueError(f"Gene column '{col}' must be numeric.")
+
+        if gene_data.isna().any().any():
+            raise ValueError("Gene columns cannot contain missing (NaN) values.")
+
+        if scale not in SIGNED_SCALES and (gene_data < 0).any().any():
+            raise ValueError(f"Negative values are not allowed for scale '{scale}'.")
+        self._table = table.copy(deep=True)
+        self._scale = scale
+        self._log = dict(cleaning_log) if cleaning_log is not None else {}
+
+        
 
     @classmethod
     def from_raw(cls, raw: pd.DataFrame) -> "ExpressionDataset":
         """Clean a raw table with clean_expression and keep the cleaning log."""
-        raise NotImplementedError("TODO: implement from_raw")
+        cleaned, log = clean_expression(raw)
+        return cls(cleaned,scale ="raw", cleaning_log=log)
 
     @property
     def table(self) -> pd.DataFrame:
         """A copy of the table, so callers cannot change the dataset by accident."""
-        raise NotImplementedError("TODO: implement table")
+        return self._table.copy(deep=True)
 
     @property
     def samples(self) -> list[str]:
-        raise NotImplementedError("TODO: implement samples")
+        return [str(s)for s in self.table["sample"].tolist()]
 
     @property
     def genes(self) -> list[str]:
-        raise NotImplementedError("TODO: implement genes")
+        return[str(c)for c in self.table.columns if c not in ("sample","condition")]
+    
 
     @property
     def scale(self) -> str:
-        raise NotImplementedError("TODO: implement scale")
+        return self._scale
 
     @property
     def cleaning_log(self) -> dict:
-        raise NotImplementedError("TODO: implement cleaning_log")
+        return dict(self._log)
 
     def __len__(self) -> int:
-        raise NotImplementedError("TODO: implement __len__")
+        return len(self._table)
 
     def __repr__(self) -> str:
-        raise NotImplementedError("TODO: implement __repr__")
+        return(
+            f"ExpressionDataset(samples={len(self)}, "
+            f"genes={len(self.genes)}, scale='{self._scale}')"
+        )
 
     def matrix(self) -> np.ndarray:
         """Float array with one row per gene and one column per sample (a copy)."""
-        raise NotImplementedError("TODO: implement matrix")
+        return self._table[self.genes].to_numpy(dtype-float).T.copy()
 
     def _rebuild(self, values: np.ndarray, scale: str) -> "ExpressionDataset":
         table = self.table
