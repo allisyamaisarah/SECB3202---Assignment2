@@ -149,7 +149,21 @@ class ExpressionDataset:
             ValueError: if metadata has no 'sample' column, repeats a sample id, or lacks a
                 sample of the dataset.
         """
-        raise NotImplementedError("TODO: implement with_metadata")
+        if "sample" not in metadata.columns:
+            raise ValueError("Metadata must contain a sample column")
+
+        if metadata["sample"].duplicated().any():
+            raise ValueError("Metadata contains duplicate sample IDs")
+
+        if not self.table["sample"].isin(metadata["sample"]).all():
+            raise ValueError("Metadata is missing required samples")
+
+        return self.table.merge(
+            metadata,
+            on="sample",
+            how="left",
+            validate="one_to_one",
+        )
 
     def group_summary(
         self, by: str = "condition", metadata: pd.DataFrame | None = None
