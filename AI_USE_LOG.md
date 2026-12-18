@@ -4,11 +4,11 @@
 
 - Course: SECB3203
 - Assessment: Assignment 2
-- Student name: , Wong Zi Ning
-- Matric no: , A24CS0313
+- Student name: , Allisya Maisarah Binti Suraizal, Wong Zi Ning
+- Matric no: , A24CS0044, A24CS0313
 - Group ID: G08
 - AI level: 2
-- Tools cited: <UTM format, e.g. OpenAI (2026). ChatGPT (GPT-5). Retrieved 12 October 2026 from https://chat.openai.com>
+- Tools cited: <OpenAI (2026). ChatGPT (GPT-5). Retrieved 12 October 2026 from https://chat.openai.com, Google (2026). Gemini. Retrieved 18 December 2026 from https://gemini.google.com>
 
 ## Declaration (tick exactly one)
 
