@@ -61,4 +61,36 @@
 - My change: Added the suggested tests and corrected formatting issues.
 - Used in: tests/test_a2_expression.py.
 
+## Entry 4 - ALLISYA MAISARAH BINTI SURAIZAL
+
+- Date: <18 December 2026 >
+- Tool: <Google (2026). Gemini. Retrieved 18 December 2026 from https://gemini.google.com>
+- Purpose: <explain>
+- Prompt: <for unit test and hand calculation part, how do i know how to do the hand calculation?>
+- Output: <Provided a 4-step walkthrough using a tiny 4-sample dataset to compute group means, sample variances, log2_fold_change, and the Welch t_stat, and showed how to assert those values with pytest.approx.>
+- Verified by: <Re-calculated the mean, variance, log2_fold_change, and Welch t_stat by hand and ran python -m pytest>
+- My change: <Accepted the 4-step calculation method and adapted the example values into a simpler unit test matching my group's test style.>
+- Used in: <tests/test_a2_expression.py>
+
+## Entry 5 - ALLISYA MAISARAH BINTI SURAIZAL
+
+- Date: <18 December 2026>
+- Tool: <Google (2026). Gemini. Retrieved 18 December 2026 from https://gemini.google.com>
+- Purpose: <explain>
+- Prompt: <can we not do branch and just straight push to main?>
+- Output: <Explained that pushing directly to main is allowed under the R12 Git rubric as long as each member sets their own user.name/email, makes at least 3 commits, runs git pull before pushing, coordinates with the group to avoid merge conflicts, and documents the rule in GROUP_CONTRACT.md.>
+- Verified by: <Checked the Assignment 2 brief (R12 Git contribution requirements) and reviewed the team's GitHub branch and commit history.>
+- My change: <Accepted the recommendation and updated Section 5 of GROUP_CONTRACT.md to accurately reflect that teammates use branches while my commits are pushed directly to main.>
+- Used in: <GROUP_CONTRACT.md (Section 5: Rules for Git and for code)>
+
+## Entry 6 - ALLISYA MAISARAH BINTI SURAIZAL
+
+- Date: <18 December 2026>
+- Tool: <Google (2026). Gemini. Retrieved 18 December 2026 from https://gemini.google.com>
+- Purpose: <explain>
+- Prompt: <can you draft how can i do rank_genes part?>
+- Output: <Provided a 6-step plan to implement rank_genes() using NumPy boolean masks, group mean, log2 fold change, Welch t-statistic, sorting by t_stat with alphabetical tie-breaking, and top_n slicing, plus a checklist for testing and linting.>
+- Verified by: <Cross-checked every step and formula against the rank_genes docstring in src/a2_expression.py and the Assignment 2 brief, then ran python -m pytest and ruff check src.>
+- My change: <Accepted the 6-step structure and wrote the implementation inside src/a2_expression.py so it passes all unit tests.>
+- Used in: <src/a2_expression.py (rank_genes)>
 
