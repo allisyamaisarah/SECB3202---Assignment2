@@ -113,3 +113,56 @@ def test_csv_exports(tmp_path):
     assert exported_ranking.columns.tolist() == ["gene", "t_stat"]
     assert exported_ranking["t_stat"].tolist() == [1.2346, -2.3457]
     assert ranking["t_stat"].tolist() == [1.23456, -2.34567]
+
+def test_rank_genes_hand_calculation():
+    # gene_A: control [2, 4] (mean=3, var=2), treated [6, 10] (mean=8, var=8)
+    # log2FC = log2(8/3) = 1.4150, t = (8-3)/sqrt(8/2 + 2/2) = sqrt(5) = 2.2361
+    # gene_B: constant 5 -> t = 0.0
+    table = pd.DataFrame(
+        {
+            "sample": ["S1", "S2", "S3", "S4"],
+            "condition": ["control", "control", "treated", "treated"],
+            "gene_B": [5.0, 5.0, 5.0, 5.0],
+            "gene_A": [2.0, 4.0, 6.0, 10.0],
+        }
+    )
+    dataset = ExpressionDataset(table, scale="raw")
+
+    res = dataset.rank_genes()
+
+    assert res.columns.tolist() == [
+        "rank",
+        "gene",
+        "mean_treated",
+        "mean_control",
+        "log2_fold_change",
+        "t_stat",
+    ]
+    assert res["rank"].tolist() == [1, 2]
+    assert res["gene"].tolist() == ["gene_A", "gene_B"]
+    assert res["mean_treated"].tolist() == [8.0, 5.0]
+    assert res["mean_control"].tolist() == [3.0, 5.0]
+    assert res["log2_fold_change"].tolist() == pytest.approx([1.4150375, 0.0])
+    assert res["t_stat"].tolist() == pytest.approx([5**0.5, 0.0])
+
+
+def test_rank_genes_log2_and_errors():
+    table = pd.DataFrame(
+        {
+            "sample": ["S1", "S2", "S3", "S4"],
+            "condition": ["control", "control", "treated", "treated"],
+            "gene_Z": [1.0, 3.0, 3.0, 5.0],
+            "gene_A": [1.0, 3.0, 3.0, 5.0],
+        }
+    )
+    ds_log2 = ExpressionDataset(table, scale="log2")
+
+    res = ds_log2.rank_genes(top_n=2)
+    assert res["gene"].tolist() == ["gene_A", "gene_Z"]
+    assert res["log2_fold_change"].tolist() == [2.0, 2.0]
+
+    with pytest.raises(ValueError):
+        ds_log2.rank_genes(top_n=0)
+
+    with pytest.raises(ValueError):
+        ExpressionDataset(table, scale="zscore").rank_genes()

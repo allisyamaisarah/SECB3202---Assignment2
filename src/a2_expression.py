@@ -289,7 +289,61 @@ class ExpressionDataset:
             ValueError: if scale is 'zscore', a group has fewer than 2 samples, top_n < 1,
                 or a group mean is not positive when a ratio is needed.
         """
-        raise NotImplementedError("TODO: implement rank_genes")
+        if self.scale == "zscore":
+            raise ValueError("Cannot rank genes on 'zscore' scale.")
+        if top_n is not None and top_n < 1:
+            raise ValueError("top_n must be at least 1.")
+
+        conditions = self._table["condition"].to_numpy()
+        treated_mask = conditions == "treated"
+        control_mask = conditions == "control"
+
+        n_t = int(treated_mask.sum())
+        n_c = int(control_mask.sum())
+        if n_t < 2 or n_c < 2:
+            raise ValueError("Both 'treated' and 'control' groups require at least 2 samples.")
+
+        mat = self.matrix()  # shape: (n_genes, n_samples)
+        treated_vals = mat[:, treated_mask]
+        control_vals = mat[:, control_mask]
+
+        mean_t = treated_vals.mean(axis=1)
+        mean_c = control_vals.mean(axis=1)
+        var_t = treated_vals.var(axis=1, ddof=1)
+        var_c = control_vals.var(axis=1, ddof=1)
+
+        if self.scale == "log2":
+            log2_fc = mean_t - mean_c
+        else:
+            if np.any(mean_t <= 0) or np.any(mean_c <= 0):
+                raise ValueError("Group means must be positive when computing log2 fold-change ratio.")
+            log2_fc = np.log2(mean_t / mean_c)
+
+        denom = np.sqrt(var_t / n_t + var_c / n_c)
+        t_stat = np.zeros_like(mean_t, dtype=float)
+        nonzero = denom > 0
+        t_stat[nonzero] = (mean_t[nonzero] - mean_c[nonzero]) / denom[nonzero]
+
+        ranking = pd.DataFrame(
+            {
+                "gene": self.genes,
+                "mean_treated": mean_t,
+                "mean_control": mean_c,
+                "log2_fold_change": log2_fc,
+                "t_stat": t_stat,
+                "_abs_t": np.abs(t_stat),
+            }
+        )
+        ranking = ranking.sort_values(
+            by=["_abs_t", "gene"], ascending=[False, True], kind="mergesort"
+        ).reset_index(drop=True)
+        ranking = ranking.drop(columns=["_abs_t"])
+        ranking.insert(0, "rank", np.arange(1, len(ranking) + 1))
+
+        if top_n is not None:
+            ranking = ranking.iloc[:top_n].reset_index(drop=True)
+
+        return ranking
 
     def to_csv(self, path) -> Path:
         """Write the table to a CSV file (no index column); parent folders are created."""
