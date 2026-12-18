@@ -207,7 +207,11 @@ class ExpressionDataset:
 
         A gene with zero variance becomes all 0.0. ValueError if already scale 'zscore'.
         """
-        raise NotImplementedError("TODO: implement zscore")
+        x= np.asarray(self.matrix())
+        mean = x.mean(axis=1, keepdims=True)
+        std = x.std(axis=1, ddof=0, keepdims=True)
+        zscore_values = (x - mean) / std
+        return self._rebuild(zscore_values, "zscore")
 
     def filter_genes(self, min_cpm: float, min_samples: int) -> "ExpressionDataset": #humayraa
         """
