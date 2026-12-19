@@ -18,7 +18,6 @@ SIGNED_SCALES = ("log2", "zscore")
 CPM_FACTOR = 1_000_000
 CLI_ARGUMENTS = 2
 
-
 def gene_columns(df: pd.DataFrame) -> list[str]:
     """Names of the gene columns (they start with GENE_PREFIX), in table order."""
     return[str(col) for col in df.columns if str(col).startswith("GENE_PREFIX")]
@@ -177,23 +176,46 @@ class ExpressionDataset:
         table[self.genes] = values.T
         return ExpressionDataset(table, scale=scale, cleaning_log=self._log)
 
-    def cpm(self) -> "ExpressionDataset":
+
+    def cpm(self) -> "ExpressionDataset": #humayraa
         """Counts per million, per sample. Needs scale 'raw'; ValueError if a sample total is 0."""
-        raise NotImplementedError("TODO: implement cpm")
+        if self.scale != "raw":
+            raise ValueError("CPM conversion needs scale 'raw'")
 
-    def log2(self, pseudocount: float = 1.0) -> "ExpressionDataset":
+        counts = self.matrix()
+        totals = counts.sum(axis=0)
+        if np.any(totals == 0):
+            raise ValueError("a sample total is 0")
+
+        cpm_values = counts / totals[np.newaxis, :] * CPM_FACTOR
+        return self._rebuild(cpm_values, "cpm")
+
+    def log2(self, pseudocount: float = 1.0) -> "ExpressionDataset": #humayraa
         """log2(value + pseudocount). Needs scale 'raw' or 'cpm'; pseudocount must be > 0."""
-        raise NotImplementedError("TODO: implement log2")
+        x = self.matrix()
+        if self.scale not in ("raw", "cpm"):
+            raise ValueError("log2 conversion needs scale 'raw' or 'cpm'")
 
-    def zscore(self) -> "ExpressionDataset":
+        if pseudocount <= 0:
+            raise ValueError("pseudocount must be positive")
+
+        log2_values = np.log2(x + pseudocount)
+        return self._rebuild(log2_values, "log2")
+
+    def zscore(self) -> "ExpressionDataset": #humayraa
         """Standardise each gene across samples (population std, ddof=0).
 
         A gene with zero variance becomes all 0.0. ValueError if already scale 'zscore'.
         """
-        raise NotImplementedError("TODO: implement zscore")
+        x= np.asarray(self.matrix())
+        mean = x.mean(axis=1, keepdims=True)
+        std = x.std(axis=1, ddof=0, keepdims=True)
+        zscore_values = (x - mean) / std
+        return self._rebuild(zscore_values, "zscore")
 
-    def filter_genes(self, min_cpm: float, min_samples: int) -> "ExpressionDataset":
-        """Keep genes with CPM >= min_cpm in at least min_samples samples (raw counts needed).
+    def filter_genes(self, min_cpm: float, min_samples: int) -> "ExpressionDataset": #humayraa
+        """
+        Keep genes with CPM >= min_cpm in at least min_samples samples (raw counts needed).
 
         The kept genes keep their original column order and their original (raw) values.
 
@@ -211,7 +233,21 @@ class ExpressionDataset:
             ValueError: if metadata has no 'sample' column, repeats a sample id, or lacks a
                 sample of the dataset.
         """
-        raise NotImplementedError("TODO: implement with_metadata")
+        if "sample" not in metadata.columns:
+            raise ValueError("Metadata must contain a sample column")
+
+        if metadata["sample"].duplicated().any():
+            raise ValueError("Metadata contains duplicate sample IDs")
+
+        if not self.table["sample"].isin(metadata["sample"]).all():
+            raise ValueError("Metadata is missing required samples")
+
+        return self.table.merge(
+            metadata,
+            on="sample",
+            how="left",
+            validate="one_to_one",
+        )
 
     def group_summary(
         self, by: str = "condition", metadata: pd.DataFrame | None = None
@@ -224,7 +260,26 @@ class ExpressionDataset:
         Raises:
             ValueError: if `by` cannot be found.
         """
-        raise NotImplementedError("TODO: implement group_summary")
+        table = self.table
+
+        if by not in table.columns:
+            if metadata is None:
+                raise ValueError(f"Grouping column '{by}' not found")
+
+            table = self.with_metadata(metadata)
+
+        if by not in table.columns:
+            raise ValueError(f"Grouping column '{by}' not found")
+
+        summary = table.groupby(by, sort=True)[self.genes].agg(
+            ["mean", "std", "count"]
+        )
+
+        summary.columns = [
+            f"{gene}_{stat}" for gene, stat in summary.columns
+        ]
+
+        return summary.reset_index()
 
     def rank_genes(self, top_n: int | None = None) -> pd.DataFrame:
         """Rank genes by |Welch t| (treated versus control), largest first, ties by gene name.
@@ -238,11 +293,68 @@ class ExpressionDataset:
             ValueError: if scale is 'zscore', a group has fewer than 2 samples, top_n < 1,
                 or a group mean is not positive when a ratio is needed.
         """
-        raise NotImplementedError("TODO: implement rank_genes")
+        if self.scale == "zscore":
+            raise ValueError("Cannot rank genes on 'zscore' scale.")
+        if top_n is not None and top_n < 1:
+            raise ValueError("top_n must be at least 1.")
+
+        conditions = self._table["condition"].to_numpy()
+        treated_mask = conditions == "treated"
+        control_mask = conditions == "control"
+
+        n_t = int(treated_mask.sum())
+        n_c = int(control_mask.sum())
+        if n_t < 2 or n_c < 2:
+            raise ValueError("Both 'treated' and 'control' groups require at least 2 samples.")
+
+        mat = self.matrix()  # shape: (n_genes, n_samples)
+        treated_vals = mat[:, treated_mask]
+        control_vals = mat[:, control_mask]
+
+        mean_t = treated_vals.mean(axis=1)
+        mean_c = control_vals.mean(axis=1)
+        var_t = treated_vals.var(axis=1, ddof=1)
+        var_c = control_vals.var(axis=1, ddof=1)
+
+        if self.scale == "log2":
+            log2_fc = mean_t - mean_c
+        else:
+            if np.any(mean_t <= 0) or np.any(mean_c <= 0):
+                raise ValueError("Group means must be positive when computing log2 fold-change ratio.")
+            log2_fc = np.log2(mean_t / mean_c)
+
+        denom = np.sqrt(var_t / n_t + var_c / n_c)
+        t_stat = np.zeros_like(mean_t, dtype=float)
+        nonzero = denom > 0
+        t_stat[nonzero] = (mean_t[nonzero] - mean_c[nonzero]) / denom[nonzero]
+
+        ranking = pd.DataFrame(
+            {
+                "gene": self.genes,
+                "mean_treated": mean_t,
+                "mean_control": mean_c,
+                "log2_fold_change": log2_fc,
+                "t_stat": t_stat,
+                "_abs_t": np.abs(t_stat),
+            }
+        )
+        ranking = ranking.sort_values(
+            by=["_abs_t", "gene"], ascending=[False, True], kind="mergesort"
+        ).reset_index(drop=True)
+        ranking = ranking.drop(columns=["_abs_t"])
+        ranking.insert(0, "rank", np.arange(1, len(ranking) + 1))
+
+        if top_n is not None:
+            ranking = ranking.iloc[:top_n].reset_index(drop=True)
+
+        return ranking
 
     def to_csv(self, path) -> Path:
         """Write the table to a CSV file (no index column); parent folders are created."""
-        raise NotImplementedError("TODO: implement to_csv")
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.table.to_csv(path, index=False)
+        return path
 
 
 def counts_to_dataset(counts: pd.DataFrame) -> ExpressionDataset:
@@ -258,7 +370,10 @@ def counts_to_dataset(counts: pd.DataFrame) -> ExpressionDataset:
 
 def export_ranking(ranking: pd.DataFrame, path, decimals: int = 4) -> Path:
     """Write a ranking table to CSV: numbers rounded to `decimals`, no index, parents created."""
-    raise NotImplementedError("TODO: implement export_ranking")
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    ranking.round(decimals).to_csv(path, index=False)
+    return path
 
 
 def load_params(path) -> dict:
