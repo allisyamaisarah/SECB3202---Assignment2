@@ -1,8 +1,7 @@
-import numpy as np
 import pandas as pd
 import pytest
 
-from a2_expression import (ExpressionDataset, export_ranking,gene_columns,counts_to_dataset,clean_expression)
+from a2_expression import ExpressionDataset, export_ranking, gene_columns, counts_to_dataset, clean_expression
 
 
 def test_metadata_merge_and_validation():
@@ -115,6 +114,7 @@ def test_csv_exports(tmp_path):
     assert exported_ranking["t_stat"].tolist() == [1.2346, -2.3457]
     assert ranking["t_stat"].tolist() == [1.23456, -2.34567]
 
+
 def test_rank_genes_hand_calculation():
     # gene_A: control [2, 4] (mean=3, var=2), treated [6, 10] (mean=8, var=8)
     # log2FC = log2(8/3) = 1.4150, t = (8-3)/sqrt(8/2 + 2/2) = sqrt(5) = 2.2361
@@ -168,6 +168,7 @@ def test_rank_genes_log2_and_errors():
     with pytest.raises(ValueError):
         ExpressionDataset(table, scale="zscore").rank_genes()
 
+
 def test_clean_expression_and_input_not_modified():
     raw = pd.DataFrame(
         {
@@ -196,6 +197,7 @@ def test_clean_expression_and_input_not_modified():
         "missing_filled": 1,
     }
 
+
 def test_expression_dataset_validation_and_immutability():
     valid = pd.DataFrame(
         {
@@ -206,39 +208,40 @@ def test_expression_dataset_validation_and_immutability():
     )
     ds = ExpressionDataset(valid, scale="raw")
 
-    #mutating original dataframe
+    # mutating original dataframe
     valid.loc[0, "gene_A"] = 999.0
     t = ds.table
     t.loc[0, "gene_A"] = 888.0
     assert ds.table["gene_A"].tolist() == [1.0, 2.0]
 
-    #non dataframe 
+    # non dataframe
     with pytest.raises(TypeError):
         ExpressionDataset([1, 2, 3])
 
-    #missing columns
+    # missing columns
     with pytest.raises(ValueError):
         ExpressionDataset(valid.drop(columns="condition"))
 
-    #duplicate samples
+    # duplicate samples
     dup = pd.concat([valid, valid.iloc[[0]]], ignore_index=True)
     with pytest.raises(ValueError):
         ExpressionDataset(dup)
 
-    #invalid condition
+    # invalid condition
     bad_cond = valid.copy()
     bad_cond.loc[0, "condition"] = "other"
     with pytest.raises(ValueError):
         ExpressionDataset(bad_cond)
 
-    #negative values in raw scale
+    # negative values in raw scale
     neg = valid.copy()
     neg.loc[0, "gene_A"] = -5.0
     with pytest.raises(ValueError):
         ExpressionDataset(neg, scale="raw")
-    
+
     # allowed on log2 / zscore
     assert ExpressionDataset(neg, scale="log2").scale == "log2"
+
 
 def test_counts_to_dataset_and_filter_genes():
     counts = pd.DataFrame(
@@ -263,3 +266,27 @@ def test_counts_to_dataset_and_filter_genes():
         ds.filter_genes(min_cpm=100, min_samples=0)
     with pytest.raises(ValueError):
         ds.filter_genes(min_cpm=100, min_samples=10)
+
+
+def test_zscore_zero_variance_and_scale():
+    table = pd.DataFrame(
+        {
+            "sample": ["S1", "S2", "S3", "S4"],
+            "condition": ["control", "control", "treated", "treated"],
+            "gene_A": [1.0, 2.0, 3.0, 4.0],
+            "gene_B": [5.0, 5.0, 5.0, 5.0],
+        }
+    )
+
+    dataset = ExpressionDataset(table)
+    scaled = dataset.zscore()
+
+    assert scaled.scale == "zscore"
+    assert scaled.table["gene_A"].mean() == pytest.approx(0.0)
+    assert scaled.table["gene_A"].std(ddof=0) == pytest.approx(1.0)
+    assert scaled.table["gene_B"].tolist() == [0.0, 0.0, 0.0, 0.0]
+
+    pd.testing.assert_frame_equal(dataset.table, table)
+
+    with pytest.raises(ValueError):
+        scaled.zscore()
