@@ -138,3 +138,24 @@ Fasa 2: gene_columns & clean_expression (Commit #2)Sebelum menulis kod, mari kit
 - Used in: <File and function, or report section>
 
 <!-- Copy the whole 'Entry' block for each extra interaction: ## Entry 2, ## Entry 3 ... -->
+## Entry 7 – ALISYA HUMAYRAA
+
+- Date: 19 December 2026
+- Tool: Google. (2026). Gemini (December 19, 2026 version) [Large language model]. https://gemini.google.com
+- Purpose: explain
+- Prompt: how i want to do the test based on the assingment 2 docs
+- Output: Based on the Assignment 2 (SECB3203_assignment2_student (1).docx) requirements, your current test_a2_expression.py already has 5 test functions covering metadata merging, group summaries, CSV exports, and gene ranking.   To get full marks on T7 (Own tests), you need at least 8 test functions in tests/test_a2_expression.py, and you still need tests for
+- Verified by: Ran pytest and Ruff. Ruff passed, but functional tests are pending the core dataset implementation.
+- My change: Add in the test expression.
+- Used in: tests/test_a2_expression.py.
+
+## Entry 8 – ALISYA HUMAYRAA
+
+- Date: 19 December 2026
+- Tool: Google. (2026). Gemini (December 19, 2026 version) [Large language model]. https://gemini.google.com
+- Purpose: clue
+- Prompt: from the test file that i give which one that i need to update?
+- Output: You do not need to edit any of the 5 existing test functions in test_a2_expression.py—they are already written properly and match the Assignment 2 specifications
+- Verified by: Ran pytest and Ruff. Ruff passed, but functional tests are pending the core dataset implementation.
+- My change: Add in the test expression.
+- Used in: tests/test_a2_expression.py.
