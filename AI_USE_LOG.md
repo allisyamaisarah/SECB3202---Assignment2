@@ -17,7 +17,7 @@
 ## Declaration (tick exactly one)
 
 - [ ] NIL RETURN: I did not use any generative AI tool for this assessment.
-- [ /] I used AI. Every interaction that influenced my work is logged below. The log is true and complete.
+- [x] I used AI. Every interaction that influenced my work is logged below. The log is true and complete.
 
 ## Entry 1 – WONG ZI NING
 
