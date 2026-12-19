@@ -169,7 +169,7 @@ class ExpressionDataset:
 
     def matrix(self) -> np.ndarray:
         """Float array with one row per gene and one column per sample (a copy)."""
-        return self._table[self.genes].to_numpy(dtype=float).T.copy()
+        return self._table[self.genes].to_numpy(dtype-float).T.copy()
 
     def _rebuild(self, values: np.ndarray, scale: str) -> "ExpressionDataset":
         table = self.table
