@@ -169,7 +169,7 @@ class ExpressionDataset:
 
     def matrix(self) -> np.ndarray:
         """Float array with one row per gene and one column per sample (a copy)."""
-        return self._table[self.genes].to_numpy(dtype-float).T.copy()
+        return self._table[self.genes].to_numpy(dtype=float).T.copy()
 
     def _rebuild(self, values: np.ndarray, scale: str) -> "ExpressionDataset":
         table = self.table
@@ -222,7 +222,28 @@ class ExpressionDataset:
         Raises:
             ValueError: if min_samples is below 1 or above the number of samples, or no gene passes.
         """
-        raise NotImplementedError("TODO: implement filter_genes")
+        if self.scale != "raw":
+            raise ValueError("CPM filtering needs scale 'raw'")
+
+        n_samples = len(self)
+        if min_samples < 1 or min_samples > n_samples:
+            raise ValueError("min_samples must be between 1 and the number of samples")
+
+        counts = self.matrix()
+        totals = counts.sum(axis=0)
+        if np.any(totals == 0):
+            raise ValueError("a sample total is 0")
+
+        cpm = counts / totals[np.newaxis, :] * CPM_FACTOR
+        kept_mask = (cpm >= min_cpm).sum(axis=1) >= min_samples
+        kept_genes = [gene for gene, kept in zip(self.genes, kept_mask) if kept]
+
+        if not kept_genes:
+            raise ValueError("no gene passes the CPM filter")
+
+        table = self.table
+        filtered = table[["sample", "condition", *kept_genes]].copy()
+        return ExpressionDataset(filtered, scale="raw", cleaning_log=self._log)
 
     def with_metadata(self, metadata: pd.DataFrame) -> pd.DataFrame:
         """Merge sample metadata onto the table (one row per sample on both sides).
