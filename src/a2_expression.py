@@ -4,6 +4,7 @@ Clean a dirty expression table, wrap it in a validated ExpressionDataset, merge 
 summarise groups, normalise counts with NumPy and rank genes by log2 fold change and a
 Welch t-statistic (NumPy only). Nothing here is a real experiment.
 """
+
 import json
 import sys
 from pathlib import Path
@@ -18,9 +19,10 @@ SIGNED_SCALES = ("log2", "zscore")
 CPM_FACTOR = 1_000_000
 CLI_ARGUMENTS = 2
 
+
 def gene_columns(df: pd.DataFrame) -> list[str]:
     """Names of the gene columns (they start with GENE_PREFIX), in table order."""
-    return[str(col) for col in df.columns if str(col).startswith("GENE_PREFIX")]
+    return [str(col) for col in df.columns if str(col).startswith(GENE_PREFIX)]
 
 
 def clean_expression(raw: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
@@ -35,18 +37,16 @@ def clean_expression(raw: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
     Rows stay in file order. The log has the keys rows_in, rows_out, duplicates_removed,
     invalid_removed and missing_filled (all ints).
     """
-    
+
     df = raw.copy()
     rows_in = len(df)
-    genes = gene_columns(df) 
+    genes = gene_columns(df)
     "Rule 1"
     df["sample"] = df["sample"].fillna("").astype(str).str.strip().str.upper()
-    df["condition"]=(
-        df["condition"].fillna("").astype(str).str.strip().str.lower()
-    )
+    df["condition"] = df["condition"].fillna("").astype(str).str.strip().str.lower()
     "rule 2"
     for g in genes:
-        df[g]=pd.to_numeric(df[g],errors="coerce")
+        df[g] = pd.to_numeric(df[g], errors="coerce")
     "rule 3"
     before_dedup = len(df)
     nan_counts = df[genes].isna().sum(axis=1)
@@ -57,17 +57,17 @@ def clean_expression(raw: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
     )
     duplicates_removed = before_dedup - len(df)
     "Rule 4 "
-    CONDITIONS = ["control","treated"]
-
-    cond_empty_id = df["sample_id"].fillna("").astype(str).str.strip()==""
     cond_invalid_condition = ~df["condition"].isin(CONDITIONS)
-    cond_negative_gene = (df[genes]< 0).any(axis=1)
+
+    cond_empty_id = df["sample"].fillna("").astype(str).str.strip() == ""
+    cond_invalid_condition = ~df["condition"].isin(CONDITIONS)
+    cond_negative_gene = (df[genes] < 0).any(axis=1)
 
     invalid_mask = cond_empty_id | cond_invalid_condition | cond_negative_gene
     invalid_removed = int(invalid_mask.sum())
 
     df = df[~invalid_mask].copy()
-    
+
     "Rule 5"
     missing_filled = int(df[genes].isna().sum().sum())
     df[genes] = df[genes].fillna(df[genes].median())
@@ -81,6 +81,8 @@ def clean_expression(raw: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
         "missing_filled": int(missing_filled),
     }
     return df, log
+
+
 class ExpressionDataset:
     """A validated samples x genes expression table. Instances are never changed after creation.
 
@@ -92,15 +94,14 @@ class ExpressionDataset:
     DataFrame. The table passed in is copied, never modified.
     """
 
-    def __init__(
-        self, table: pd.DataFrame, *, scale: str = "raw", cleaning_log: dict| None = None):
+    def __init__(self, table: pd.DataFrame, *, scale: str = "raw", cleaning_log: dict | None = None):
         if not isinstance(table, pd.DataFrame):
             raise TypeError("parameter must be a pd.DataFrame object. ")
-        
-        required_cols ={"sample","codition"}
+
+        required_cols = {"sample", "condition"}
         if not required_cols.issubset(table.columns):
-            missing =required_cols - set(table.columns)
-            raise ValueError(f"Missing required columns: 'sample' or 'condition")
+            missing = required_cols - set(table.columns)
+            raise ValueError(f"Missing required columns: {sorted(missing)}")
         gene_cols = [col for col in table.columns if col not in required_cols]
         if len(table) < 1 or len(gene_cols) < 1:
             raise ValueError("Table must have at least 1 sample and 1 gene column.")
@@ -128,13 +129,11 @@ class ExpressionDataset:
         self._scale = scale
         self._log = dict(cleaning_log) if cleaning_log is not None else {}
 
-        
-
     @classmethod
     def from_raw(cls, raw: pd.DataFrame) -> "ExpressionDataset":
         """Clean a raw table with clean_expression and keep the cleaning log."""
         cleaned, log = clean_expression(raw)
-        return cls(cleaned,scale ="raw", cleaning_log=log)
+        return cls(cleaned, scale="raw", cleaning_log=log)
 
     @property
     def table(self) -> pd.DataFrame:
@@ -143,12 +142,11 @@ class ExpressionDataset:
 
     @property
     def samples(self) -> list[str]:
-        return [str(s)for s in self.table["sample"].tolist()]
+        return [str(s) for s in self.table["sample"].tolist()]
 
     @property
     def genes(self) -> list[str]:
-        return[str(c)for c in self.table.columns if c not in ("sample","condition")]
-    
+        return [str(c) for c in self.table.columns if c not in ("sample", "condition")]
 
     @property
     def scale(self) -> str:
@@ -162,10 +160,7 @@ class ExpressionDataset:
         return len(self._table)
 
     def __repr__(self) -> str:
-        return(
-            f"ExpressionDataset(samples={len(self)}, "
-            f"genes={len(self.genes)}, scale='{self._scale}')"
-        )
+        return f"ExpressionDataset(samples={len(self)}, genes={len(self.genes)}, scale='{self._scale}')"
 
     def matrix(self) -> np.ndarray:
         """Float array with one row per gene and one column per sample (a copy)."""
@@ -176,8 +171,7 @@ class ExpressionDataset:
         table[self.genes] = values.T
         return ExpressionDataset(table, scale=scale, cleaning_log=self._log)
 
-
-    def cpm(self) -> "ExpressionDataset": #humayraa
+    def cpm(self) -> "ExpressionDataset":  # humayraa
         """Counts per million, per sample. Needs scale 'raw'; ValueError if a sample total is 0."""
         if self.scale != "raw":
             raise ValueError("CPM conversion needs scale 'raw'")
@@ -190,7 +184,7 @@ class ExpressionDataset:
         cpm_values = counts / totals[np.newaxis, :] * CPM_FACTOR
         return self._rebuild(cpm_values, "cpm")
 
-    def log2(self, pseudocount: float = 1.0) -> "ExpressionDataset": #humayraa
+    def log2(self, pseudocount: float = 1.0) -> "ExpressionDataset":  # humayraa
         """log2(value + pseudocount). Needs scale 'raw' or 'cpm'; pseudocount must be > 0."""
         x = self.matrix()
         if self.scale not in ("raw", "cpm"):
@@ -202,18 +196,23 @@ class ExpressionDataset:
         log2_values = np.log2(x + pseudocount)
         return self._rebuild(log2_values, "log2")
 
-    def zscore(self) -> "ExpressionDataset": #humayraa
+    def zscore(self) -> "ExpressionDataset":
         """Standardise each gene across samples (population std, ddof=0).
 
         A gene with zero variance becomes all 0.0. ValueError if already scale 'zscore'.
         """
-        x= np.asarray(self.matrix())
+        if self.scale == "zscore":
+            raise ValueError("Dataset is already on zscore scale")
+
+        x = self.matrix()
         mean = x.mean(axis=1, keepdims=True)
         std = x.std(axis=1, ddof=0, keepdims=True)
+        std = np.where(std == 0, 1.0, std)
+
         zscore_values = (x - mean) / std
         return self._rebuild(zscore_values, "zscore")
 
-    def filter_genes(self, min_cpm: float, min_samples: int) -> "ExpressionDataset": #humayraa
+    def filter_genes(self, min_cpm: float, min_samples: int) -> "ExpressionDataset":  # humayraa
         """
         Keep genes with CPM >= min_cpm in at least min_samples samples (raw counts needed).
 
@@ -236,7 +235,7 @@ class ExpressionDataset:
 
         cpm = counts / totals[np.newaxis, :] * CPM_FACTOR
         kept_mask = (cpm >= min_cpm).sum(axis=1) >= min_samples
-        kept_genes = [gene for gene, kept in zip(self.genes, kept_mask) if kept]
+        kept_genes = [gene for gene, kept in zip(self.genes, kept_mask, strict=True) if kept]
 
         if not kept_genes:
             raise ValueError("no gene passes the CPM filter")
@@ -270,9 +269,7 @@ class ExpressionDataset:
             validate="one_to_one",
         )
 
-    def group_summary(
-        self, by: str = "condition", metadata: pd.DataFrame | None = None
-    ) -> pd.DataFrame:
+    def group_summary(self, by: str = "condition", metadata: pd.DataFrame | None = None) -> pd.DataFrame:
         """Mean, sample standard deviation (ddof=1) and count of every gene per group.
 
         One row per group (sorted), first column `by`, then <gene>_mean, <gene>_std, <gene>_count.
@@ -292,13 +289,9 @@ class ExpressionDataset:
         if by not in table.columns:
             raise ValueError(f"Grouping column '{by}' not found")
 
-        summary = table.groupby(by, sort=True)[self.genes].agg(
-            ["mean", "std", "count"]
-        )
+        summary = table.groupby(by, sort=True)[self.genes].agg(["mean", "std", "count"])
 
-        summary.columns = [
-            f"{gene}_{stat}" for gene, stat in summary.columns
-        ]
+        summary.columns = [f"{gene}_{stat}" for gene, stat in summary.columns]
 
         return summary.reset_index()
 
@@ -407,7 +400,7 @@ def counts_to_dataset(counts: pd.DataFrame) -> ExpressionDataset:
             "condition": conditions,
         }
     )
-    for gene, values in zip(gene_names, counts.iloc[:, 1:].values):
+    for gene, values in zip(gene_names, counts.iloc[:, 1:].values, strict=True):
         table[gene] = values
 
     return ExpressionDataset(table, scale="raw")
