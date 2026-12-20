@@ -137,10 +137,10 @@ Further analysis is available in
 
 | Member | Main contributions | Commits |
 |---|---|---:|
-| ALLISYA MAISARAH BINTI SURAIZAL | Data cleaning, core ExpressionDataset class, validation and unit tests | 5 |
+| AINURRULNAJWA BINTI SAHLAN | Data cleaning, core ExpressionDataset class, validation and unit tests | 5 |
 | ALISYA HUMAYRAA BINTI MOHD KHAIRANI | Count matrix conversion, CPM, log2, z-score normalisation, gene filtering and testing | 8 |
 | WONG ZI NING | Metadata merging, group summaries, CSV exports, unit tests, integration debugging and end-to-end verification | 11 |
-| AINURRULNAJWA BINTI SAHLAN | Statistical gene ranking, results interpretation and ranking unit tests | 5 |
+| ALLISYA MAISARAH BINTI SURAIZAL | Statistical gene ranking, results interpretation and ranking unit tests | 6 |
 
 ## AI use
 
